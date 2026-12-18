@@ -53,6 +53,9 @@ h2{margin:0 0 14px;font-size:28px;font-weight:900;padding-bottom:10px;border-bot
 .sw,.dot{width:20px;height:20px;border-radius:3px;flex:none;display:inline-block;vertical-align:-4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),inset 3px 3px 0 rgba(255,255,255,.35)}
 .dot{width:16px;height:16px;vertical-align:-2px;margin-right:4px}
 .tog{padding:9px 10px;font-size:17px;min-width:86px;box-shadow:none}
+.lvsel{width:96px;flex:none;font-size:16px;padding:9px 6px;font-weight:700}
+.lvsel.lv-easy{border-color:#3d9b6a}.lvsel.lv-hard{border-color:#b0241b;color:#b0241b}
+.lvgap{width:96px;flex:none}
 .tog.ai{background:var(--ink);color:#fff}
 .btnRow{display:flex;gap:10px;margin-top:20px}
 .btnRow button{flex:1}
@@ -192,12 +195,6 @@ h2{margin:0 0 14px;font-size:28px;font-weight:900;padding-bottom:10px;border-bot
     <div class="seg" id="lsCount"></div>
     <div class="lbl">참가자 (버튼을 눌러 사람/컴퓨터 바꾸기)</div>
     <div id="lsPlayers"></div>
-    <div class="lbl">컴퓨터 난이도</div>
-    <div class="seg" id="lsLevel">
-      <button data-v="easy">쉬움</button>
-      <button data-v="normal" class="on">보통</button>
-      <button data-v="hard">어려움</button>
-    </div>
     <div id="lsNote"></div>
     <div class="btnRow">
       <button class="ghost" onclick="go('home')">← 처음으로</button>
@@ -256,8 +253,6 @@ h2{margin:0 0 14px;font-size:28px;font-weight:900;padding-bottom:10px;border-bot
     <div class="seg" id="lbMode"></div>
     <div class="lbl">들어온 사람</div>
     <div class="plist" id="lbPlayers"></div>
-    <div class="lbl">컴퓨터 난이도</div>
-    <div class="seg" id="lbLevel"></div>
     <div class="lbl">색 맡기</div>
     <div id="lbColors"></div>
     <div id="lbNote"></div>
@@ -326,6 +321,7 @@ const FIREBASE_CONFIG = {
   appId: "1:81356245330:web:5c026f4c114bd7ec1c128b"
 };
 const ROOT = 'blokusRooms';
+const LVN={easy:'쉬움',normal:'보통',hard:'어려움'};
 
 /* ================= 조각 & 규칙 ================= */
 const PIECE_DEF=[
@@ -603,7 +599,7 @@ function renderSide(){
   let h='';
   for(let c=0;c<Md.nc;c++){
     const o=owner(c),left=g.used[c].split('').filter(x=>x==='0').length;
-    h+=`<div class="srow ${!g.over&&g.turn===c?'turn':''}" style="--rc:${Md.colors[c]}"><span class="sw" style="background:${Md.colors[c]}"></span><span class="nm">${esc(o.name)}${o.ai?'<span class="who">컴퓨터</span>':''}${o.mine?'<span class="who">나</span>':''}</span>${g.done[c]==='1'&&!g.over?'<span class="dn">끝</span>':''}<span class="rm">${left}개 남음</span><span class="sc">${score(g,c)}</span></div>`;
+    h+=`<div class="srow ${!g.over&&g.turn===c?'turn':''}" style="--rc:${Md.colors[c]}"><span class="sw" style="background:${Md.colors[c]}"></span><span class="nm">${esc(o.name)}${o.ai?`<span class="who">컴퓨터 · ${LVN[o.level||'normal']}</span>`:''}${o.mine?'<span class="who">나</span>':''}</span>${g.done[c]==='1'&&!g.over?'<span class="dn">끝</span>':''}<span class="rm">${left}개 남음</span><span class="sc">${score(g,c)}</span></div>`;
   }
   $('#scores').innerHTML=h;
   // 차례
@@ -625,7 +621,7 @@ function renderSide(){
   $('#ctrlHelp').textContent=waiting?`지금은 ${owner(g.turn).name} 차례예요. 조각을 미리 골라 돌려 보고, 내 차례가 되면 놓아요.`:'조각을 고르고 판을 눌러 위치를 정한 뒤, 같은 곳을 한 번 더 누르거나 [놓기]';
   $('#hintBtn').classList.toggle('on',app.hint);$('#inviteBtn').style.display=app.kind==='local'?'none':'';$('#tiltBtn').classList.toggle('on',$('#game').classList.contains('tilt'));
   // 상단
-  let info=Md.label;if(app.owners.some(o=>o.ai)){const lvl=app.kind==='local'?app.level:(app.room&&app.room.level);info+=` · 컴퓨터 ${LVN[lvl||'normal']}`;}if(app.kind!=='local'&&app.code)info+=` · 방 ${app.code}`;if(app.kind==='watch')info+=' · 보기 화면';
+  let info=Md.label;if(app.kind!=='local'&&app.code)info+=` · 방 ${app.code}`;if(app.kind==='watch')info+=' · 보기 화면';
   $('#topInfo').textContent=info;
 }
 function render(){
@@ -715,7 +711,7 @@ function scheduleAI(){
   if(app.aiN===g.n)return;app.aiN=g.n;const n=g.n,c=g.turn;
   setTimeout(()=>{
     if(!app.g||app.g.n!==n||app.g.over)return;
-    const lvl=app.kind==='local'?(app.level||'normal'):((app.room&&app.room.level)||'normal');
+    const lvl=owner(c).level||'normal';
     const m=aiMove(app.g,c,teamOf(c),lvl);
     if(app.kind==='local'){app.g=m?applyMove(app.g,c,m.p,m.cells):applyPass(app.g,c);render();}
     else{if(m)netMove(c,m.p,m.cells,true);else netPass(c,true);}
@@ -726,10 +722,10 @@ function scheduleAI(){
 function showResult(){
   const g=app.g,Md=M();if(!g||!g.over)return;
   const grp=new Map();
-  for(let c=0;c<Md.nc;c++){const o=owner(c);if(!grp.has(o.key))grp.set(o.key,{name:o.name,ai:o.ai,mine:o.mine,pts:0,cols:[],left:0});const e=grp.get(o.key);e.pts+=score(g,c);e.cols.push(c);e.left+=remain(g,c);}
+  for(let c=0;c<Md.nc;c++){const o=owner(c);if(!grp.has(o.key))grp.set(o.key,{name:o.name,ai:o.ai,level:o.level,mine:o.mine,pts:0,cols:[],left:0});const e=grp.get(o.key);e.pts+=score(g,c);e.cols.push(c);e.left+=remain(g,c);}
   const arr=[...grp.values()].sort((a,b)=>b.pts-a.pts||a.left-b.left);
   const med=['1위','2위','3위','4위'];let rank=0,prev=null;
-  const rows=arr.map((e,i)=>{if(prev===null||e.pts!==prev)rank=i;prev=e.pts;return`<div><span class="md">${med[rank]||''}</span>${e.cols.map(c=>`<span class="sw" style="background:${Md.colors[c]}"></span>`).join('')}<span>${esc(e.name)}${e.ai?'<span class="who">컴퓨터</span>':''}${e.mine?'<span class="who">나</span>':''}</span><span class="pt">${e.pts}점</span></div>`;}).join('');
+  const rows=arr.map((e,i)=>{if(prev===null||e.pts!==prev)rank=i;prev=e.pts;return`<div><span class="md">${med[rank]||''}</span>${e.cols.map(c=>`<span class="sw" style="background:${Md.colors[c]}"></span>`).join('')}<span>${esc(e.name)}${e.ai?`<span class="who">컴퓨터 · ${LVN[e.level||'normal']}</span>`:''}${e.mine?'<span class="who">나</span>':''}</span><span class="pt">${e.pts}점</span></div>`;}).join('');
   const btns=[{t:'판 보기',c:'ghost'}];
   if(app.kind==='local')btns.push({t:'한 판 더',c:'pri',f:()=>{app.g=newGame(app.g.mode);app.prevDone=null;app.prevTurnKey=null;resetSel();render();}});
   if(app.kind==='online'&&app.isHost)btns.push({t:'대기실로',c:'pri',f:()=>app.ref.update({status:'lobby',game:null})});
@@ -753,9 +749,8 @@ function handleURL(){const q=new URLSearchParams(location.search);const r=(q.get
   try{history.replaceState(null,'',baseURL());}catch(e){}}
 
 /* ================= 로컬 설정 ================= */
-const LVN={easy:'쉬움',normal:'보통',hard:'어려움'};
-const ls={level:'normal',mode:'classic',count:4,players:[{name:'플레이어1',ai:false},{name:'플레이어2',ai:true},{name:'플레이어3',ai:true},{name:'플레이어4',ai:true}]};
-segInit('lsLevel',v=>{ls.level=v;});
+const ls={shared:'normal',mode:'classic',count:4,players:[{name:'플레이어1',ai:false,level:'normal'},{name:'플레이어2',ai:true,level:'normal'},{name:'플레이어3',ai:true,level:'normal'},{name:'플레이어4',ai:true,level:'normal'}]};
+function lvSel(val,on){return `<select class="lvsel lv-${val}" onchange="${on}">${['easy','normal','hard'].map(v=>`<option value="${v}" ${v===val?'selected':''}>${LVN[v]}</option>`).join('')}</select>`;}
 segInit('lsMode',v=>{ls.mode=v;if(v==='duo')ls.count=2;renderLocalSetup();});
 function renderLocalSetup(){
   const Md=MODES[ls.mode],counts=ls.mode==='duo'?[2]:[2,3,4];
@@ -765,20 +760,22 @@ function renderLocalSetup(){
   let h='';
   for(let i=0;i<ls.count;i++){
     const p=ls.players[i],cols=asg.map((v,c)=>v===i?c:-1).filter(c=>c>=0);
-    h+=`<div class="prow">${cols.map(c=>`<span class="sw" style="background:${Md.colors[c]}"></span>`).join('')}<input maxlength="8" value="${esc(p.name)}" oninput="ls.players[${i}].name=this.value"><button class="tog ${p.ai?'ai':''}" onclick="ls.players[${i}].ai=!ls.players[${i}].ai;renderLocalSetup()">${p.ai?'컴퓨터':'사람'}</button></div>`;
+    h+=`<div class="prow">${cols.map(c=>`<span class="sw" style="background:${Md.colors[c]}"></span>`).join('')}<input maxlength="8" value="${esc(p.name)}" oninput="ls.players[${i}].name=this.value"><button class="tog ${p.ai?'ai':''}" onclick="ls.players[${i}].ai=!ls.players[${i}].ai;renderLocalSetup()">${p.ai?'컴퓨터':'사람'}</button>${p.ai?lvSel(p.level||'normal',`ls.players[${i}].level=this.value;this.className='lvsel lv-'+this.value`):'<span class="lvgap"></span>'}</div>`;
   }
+  if(asg.includes(-1)){const c=asg.indexOf(-1);h+=`<div class="prow"><span class="sw" style="background:${Md.colors[c]}"></span><input value="컴퓨터 (남는 색)" disabled><button class="tog ai" disabled>컴퓨터</button>${lvSel(ls.shared,"ls.shared=this.value;this.className='lvsel lv-'+this.value")}</div>`;}
   $('#lsPlayers').innerHTML=h;
   let note='';
   if(ls.mode==='classic'&&ls.count===2)note='한 사람이 두 색을 맡아요 — 파랑+빨강 / 노랑+초록';
   if(ls.mode==='classic'&&ls.count===3)note='남는 초록은 컴퓨터가 둬요 (점수 순위에도 컴퓨터로 들어가요)';
+  if(ls.players.slice(0,ls.count).some(p=>p.ai)||asg.includes(-1))note=(note?note+'<br>':'')+'컴퓨터마다 오른쪽에서 난이도(쉬움·보통·어려움)를 고를 수 있어요.';
   $('#lsNote').innerHTML=note?`<div class="note">${note}</div>`:'';
 }
 function localAssign(mode,n){if(mode==='duo')return[0,1];if(n===2)return[0,1,0,1];if(n===3)return[0,1,2,-1];return[0,1,2,3];}
 function startLocal(){
   const asg=localAssign(ls.mode,ls.count);
   if(!ls.players.slice(0,ls.count).some(p=>!p.ai)){toast('사람이 한 명은 있어야 해요');return;}
-  app.kind='local';app.code=null;app.isHost=true;app.level=ls.level;
-  app.owners=asg.map(i=>i<0?{name:'컴퓨터',ai:true,key:'AI'}:{name:(ls.players[i].name||'플레이어'+(i+1)).trim()||'플레이어'+(i+1),ai:ls.players[i].ai,key:'L'+i});
+  app.kind='local';app.code=null;app.isHost=true;
+  app.owners=asg.map(i=>i<0?{name:'컴퓨터',ai:true,key:'AI',level:ls.shared}:{name:(ls.players[i].name||'플레이어'+(i+1)).trim()||'플레이어'+(i+1),ai:ls.players[i].ai,key:'L'+i,level:ls.players[i].level||'normal'});
   app.g=newGame(ls.mode);app.prevDone=null;app.prevTurnKey=null;app.aiN=-1;app.overShown=-1;resetSel();
   $('#game').classList.remove('watch');go('game');setColors();buildBoard();render();
 }
@@ -813,7 +810,7 @@ async function createRoom(){
     let code,tries=0;
     do{code=randCode();tries++;}while((await d.ref(ROOT+'/'+code).get()).exists()&&tries<10);
     const players={[pid()]:{name,t:Date.now()}};
-    await d.ref(ROOT+'/'+code).set({host:pid(),mode,status:'lobby',level:'normal',created:Date.now(),manual:false,players,ctrl:autoAssign(players,mode)});
+    await d.ref(ROOT+'/'+code).set({host:pid(),mode,status:'lobby',levels:['normal','normal','normal','normal'],created:Date.now(),manual:false,players,ctrl:autoAssign(players,mode)});
     enterRoom(code,'online');
   }catch(e){console.error(e);toast('방을 만들지 못했어요 (DB 규칙에 blokusRooms가 있는지 확인)',3500);}
 }
@@ -845,7 +842,8 @@ function onRoom(r){
   if(!r){toast('방이 닫혔어요');if(app.ref)app.ref.off();app.ref=null;app.g=null;go('home');return;}
   app.room=r;app.isHost=(app.kind==='online'&&r.host===pid());
   const ctrl=Array.isArray(r.ctrl)?r.ctrl:Object.values(r.ctrl||{});
-  app.owners=ctrl.map(id=>id==='AI'?{name:'컴퓨터',ai:true,key:'AI'}:{name:(r.players&&r.players[id]&&r.players[id].name)||'(나감)',ai:false,key:id,mine:app.kind==='online'&&id===pid()});
+  const lvs=Array.isArray(r.levels)?r.levels:Object.values(r.levels||{});
+  app.owners=ctrl.map((id,c)=>id==='AI'?{name:'컴퓨터',ai:true,key:'AI'+c,level:lvs[c]||'normal'}:{name:(r.players&&r.players[id]&&r.players[id].name)||'(나감)',ai:false,key:id,mine:app.kind==='online'&&id===pid()});
   if(r.status==='lobby'){
     app.g=null;
     if(app.kind==='watch'){go('lobby');renderLobby(r,ctrl);return;}
@@ -872,15 +870,15 @@ function renderLobby(r,ctrl){
   let h='';
   for(let c=0;c<Md.nc;c++){
     const cur=ctrl[c]||'AI';
-    if(host){h+=`<div class="prow"><span class="sw" style="background:${Md.colors[c]}"></span><b style="width:44px">${Md.names[c]}</b><select style="flex:1" onchange="hostCtrl(${c},this.value)">${ps.map(([id,p])=>`<option value="${id}" ${cur===id?'selected':''}>${esc(p.name)}</option>`).join('')}<option value="AI" ${cur==='AI'?'selected':''}>컴퓨터</option></select></div>`;}
-    else{const nm=cur==='AI'?'컴퓨터':esc((r.players[cur]||{}).name||'?');h+=`<div class="prow"><span class="sw" style="background:${Md.colors[c]}"></span><b style="width:44px">${Md.names[c]}</b><span>${nm}</span></div>`;}
+    if(host){h+=`<div class="prow"><span class="sw" style="background:${Md.colors[c]}"></span><b style="width:44px">${Md.names[c]}</b><select style="flex:1" onchange="hostCtrl(${c},this.value)">${ps.map(([id,p])=>`<option value="${id}" ${cur===id?'selected':''}>${esc(p.name)}</option>`).join('')}<option value="AI" ${cur==='AI'?'selected':''}>컴퓨터</option></select>${cur==='AI'?lvSel(lvOf(r,c),`hostLv(${c},this.value)`):'<span class="lvgap"></span>'}</div>`;}
+    else{const nm=cur==='AI'?'컴퓨터 · '+LVN[lvOf(r,c)]:esc((r.players[cur]||{}).name||'?');h+=`<div class="prow"><span class="sw" style="background:${Md.colors[c]}"></span><b style="width:44px">${Md.names[c]}</b><span>${nm}</span></div>`;}
   }
   $('#lbColors').innerHTML=h;
-  const lv=r.level||'normal';$('#lbLevel').innerHTML=['easy','normal','hard'].map(v=>`<button class="${lv===v?'on':''}" ${host?'':'disabled'} onclick="hostLevel('${v}')">${LVN[v]}</button>`).join('');
   $('#lbStart').style.display=host?'':'none';
   $('#lbNote').innerHTML=host?`<div class="note">학생들에게 방 코드 <b>${app.code}</b>를 알려 주세요. 사람이 들어오면 색이 자동으로 나눠져요. 필요하면 직접 바꿔도 돼요.${r.mode==='classic'?'<br>교실 앞 화면에는 첫 화면의 [전자칠판으로 보기]에 같은 코드를 넣어요.':''}</div>`:`<div class="note">${app.kind==='watch'?'방장이 시작하면 판이 크게 나와요.':'방장이 시작할 때까지 기다려요.'}</div>`;
 }
-function hostLevel(v){if(!app.isHost)return;app.ref.update({level:v});}
+function lvOf(r,c){const l=Array.isArray(r.levels)?r.levels:Object.values(r.levels||{});return l[c]||'normal';}
+function hostLv(c,v){if(!app.isHost)return;const l=[0,1,2,3].map(i=>lvOf(app.room,i));l[c]=v;app.ref.update({levels:l});}
 function hostMode(m){if(!app.isHost)return;const r=app.room;app.ref.update({mode:m,manual:false,ctrl:autoAssign(r.players,m)});}
 function hostCtrl(c,v){if(!app.isHost)return;const ctrl=(Array.isArray(app.room.ctrl)?app.room.ctrl:Object.values(app.room.ctrl)).slice();ctrl[c]=v;app.ref.update({ctrl,manual:true});}
 function hostStart(){
